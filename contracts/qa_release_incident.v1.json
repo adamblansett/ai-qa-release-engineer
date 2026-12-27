@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-workforce-platform.dev/contracts/qa_release_incident.v1.json",
+  "title": "QA Release Incident Event (v1)",
+  "description": "Signed inter-agent handoff contract from ai-qa-release-engineer to ai-it-admin for incident triage and rollback gating.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_type",
+    "delivery_id",
+    "correlation_id",
+    "source_agent",
+    "target_agent",
+    "occurred_at",
+    "payload"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "event_type": {
+      "const": "qa.release.incident.v1"
+    },
+    "delivery_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "correlation_id": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 128
+    },
+    "source_agent": {
+      "const": "ai-qa-release-engineer"
+    },
+    "target_agent": {
+      "const": "ai-it-admin"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "approval": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["approver_id", "approver_role", "approved_at", "ticket_id"],
+      "properties": {
+        "approver_id": { "type": "string", "minLength": 2 },
+        "approver_role": { "type": "string", "minLength": 2 },
+        "approved_at": { "type": "string", "format": "date-time" },
+        "ticket_id": { "type": "string", "minLength": 3 },
+        "rationale": { "type": "string" }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "incident_id",
+        "release_version",
+        "service_name",
+        "environment",
+        "severity",
+        "triggered_by",
+        "recommended_action",
+        "failing_checks",
+        "runbook_id"
+      ],
+      "properties": {
+        "incident_id": { "type": "string", "pattern": "^INC-[0-9]{4,10}$" },
+        "release_version": { "type": "string", "minLength": 2 },
+        "service_name": { "type": "string", "minLength": 2 },
+        "environment": { "type": "string", "enum": ["staging", "canary", "production"] },
+        "severity": { "type": "string", "enum": ["SEV1", "SEV2", "SEV3", "SEV4"] },
+        "triggered_by": { "type": "string", "minLength": 2 },
+        "recommended_action": {
+          "type": "string",
+          "enum": ["triage", "scale_out", "feature_flag_disable", "rollback"]
+        },
+        "runbook_id": { "type": "string", "minLength": 3 },
+        "error_rate_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "failing_checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 2 }
+        }
+      }
+    }
+  }
+}

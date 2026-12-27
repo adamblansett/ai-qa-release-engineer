@@ -12,8 +12,11 @@ from app.core.config import Settings, get_settings, validate_production_security
 from app.core.middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 from app.core.observability import MetricsRegistry
 from app.db.session import build_engine, build_session_factory, ensure_db_initialized
+from app.handoffs.it_admin_incident import ITAdminIncidentDispatcher
 from app.llm.router import LLMRouter
 from app.seed.demo_data import seed_demo_dataset
+
+APP_VERSION = "1.1.0"
 
 
 @asynccontextmanager
@@ -49,7 +52,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     application = FastAPI(
         title=cfg.app_name,
-        version="0.1.0",
+        version=APP_VERSION,
         description=(
             "Open-source, self-hosted AI QA and release engineering platform for E2E test "
             "generation, CI/CD health checks, regression execution, and deployment "
@@ -64,6 +67,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.state.db_initialized = False
     application.state.llm_router = LLMRouter(cfg)
     application.state.metrics = MetricsRegistry(service_name=cfg.otel_service_name)
+    application.state.it_admin_dispatcher = ITAdminIncidentDispatcher()
 
     application.add_middleware(
         CORSMiddleware,

@@ -54,6 +54,8 @@ services:
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       RATE_LIMIT_REQUESTS_PER_MINUTE: ${RATE_LIMIT_REQUESTS_PER_MINUTE:-120}
       OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      WORKFORCE_HANDOFF_SIGNING_SECRET: ${WORKFORCE_HANDOFF_SIGNING_SECRET:-dev-workforce-handoff-secret-change-in-production-32bytes}
+      IT_ADMIN_HANDOFF_URL: ${IT_ADMIN_HANDOFF_URL:-https://ai-it-admin.example.com/api/v1/handoffs/qa-to-it-admin}
     ports:
       - "8000:8000"
     depends_on:

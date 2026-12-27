@@ -2,7 +2,7 @@
 
 > Open-source, self-hosted AI QA and release engineering platform for E2E test generation, CI/CD health checks, regression execution, and deployment verification.
 
-**Roadmap Stage:** Phase 2 — Administrative, Quality & Specialized Additions · **Status:** Phase 2 Integrations & Production Hardening Implemented
+**Version:** `v1.1.0` · **Roadmap Stage:** Phase 2/3 — Production Hardening & Signed Inter-Agent Handoffs · **Status:** Phase 2/3 Production Hardening, QA-to-IT-Admin Incident Handoffs & Playwright E2E Implemented
 
 ## Core Capabilities
 
@@ -10,16 +10,17 @@
 - **CI/CD Health Checks & Semantic Triage (`/api/v1/ci-triage`):** Deterministic log parser & root-cause classifier (`infra_oom`, `timeout`, `dependency_error`, `lint_type_error`, `assertion_failure`), JUnit XML & Playwright JSON report ingestion, embedding-based semantic failure clustering, flaky-test transition clustering, and GitHub Actions YAML auditing (`WF001`–`WF008`).
 - **Regression Execution (`/api/v1/regression`):** Contract compatibility diffing, recursive JSON snapshot diffs, deterministic LLM-eval rubric scoring with PII leak penalties, p95 latency drift checks, and HITL baseline promotion.
 - **Deployment Verification (`/api/v1/release-gate`):** SSRF-guarded post-deploy smoke probes, OTel/Prometheus canary telemetry pull, 6-gate Go/No-Go readiness checklist, and HITL promotion & emergency rollback execution.
-- **Webhooks, Worker Queue & Hardening (`/api/v1/integrations`, `/api/v1/jobs`, `/api/v1/auth`, `/api/v1/metrics`):** HMAC-SHA256 GitHub webhooks & PR check-run publisher, inline/Redis background job runner (`python -m app.jobs.worker`), scoped `X-API-Key` + Bearer JWT RBAC, sliding-window rate limiting, Prometheus metrics, SHA-256 audit chain, and outbound PII/CI-secret redaction.
+- **Signed Phase 3 QA-to-IT-Admin Incident Handoffs (`/api/v1/handoffs/it-admin-incident/contract`, `/api/v1/handoffs/it-admin-incident/dispatch`):** Canonical `contracts/qa_release_incident.v1.json` Draft 2020-12 contract validation, timestamp-bound HMAC-SHA256 `{timestamp}.{raw_body}` signing (`X-Workforce-Timestamp`, `X-Workforce-Signature`), SSRF-safe async `httpx` dispatch to `ai-it-admin` / `ai-workforce-platform`, HTTP `409 Conflict` IT Lead HITL gating with Segregation of Duties for production rollbacks, and `delivery_id`/`correlation_id` idempotency.
+- **Webhooks, Worker Queue & Hardening (`/api/v1/integrations`, `/api/v1/jobs`, `/api/v1/auth`, `/metrics`):** HMAC-SHA256 GitHub webhooks & PR check-run publisher, inline/Redis background job runner & periodic worker schedules (`python -m app.jobs.worker`), scoped `X-API-Key` + Bearer JWT RBAC, sliding-window rate limiting, rate-limit-exempt root `GET /metrics` Prometheus exposition (including handoff & live SHA-256 audit-chain health gauges), SHA-256 audit chain, and outbound PII/CI-secret redaction.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for architecture and production deployment details.
 
 ## Architecture & Engineering Standards
 
-- **Backend (`backend/`):** Python 3.12+, FastAPI, Pydantic v2, async SQLAlchemy 2.0 + Alembic migrations (`0001_initial_schema`), pure ASGI security-header middleware, and `/api/v1/health` (`/live`, `/ready`) probes.
-- **Frontend (`frontend/`):** React 18, TypeScript, Vite, Tailwind CSS, and Vitest + Testing Library unit tests served behind unprivileged Nginx in production.
+- **Backend (`backend/`):** Python 3.12+, FastAPI (`v1.1.0`), Pydantic v2, async SQLAlchemy 2.0 + Alembic migrations (`0001`–`0002`), JSON Schema Draft 2020-12 contract enforcement (`contracts/qa_release_incident.v1.json`), pure ASGI security-header middleware, `/metrics` Prometheus exposition, and `/api/v1/health` (`/live`, `/ready`) probes.
+- **Frontend (`frontend/`):** React 18, TypeScript, Vite, Tailwind CSS, Vitest + Testing Library unit tests, and deterministic Chromium Playwright E2E tests (`frontend/e2e/qa-release.spec.ts`) served behind unprivileged Nginx in production.
 - **Privacy & AI Guardrails:** Offline deterministic `mock` mode for CI/dev, local-first open-weights Ollama support, and cloud PII/secret redaction enabled by default (`LLM_REDACT_PII_FOR_CLOUD=true`).
-- **Containers & CI (`.github/workflows/ci.yml`):** Multi-stage Dockerfiles, PostgreSQL (`pgvector`) + Redis Compose topology, Ruff + Mypy + Pytest checks, TypeScript + Vitest + Vite build, `npm audit`, and Trivy filesystem scanning.
+- **Containers & CI (`.github/workflows/ci.yml`):** Multi-stage Dockerfiles, PostgreSQL (`pgvector`) + Redis Compose topology, Ruff + Mypy + Pytest checks, TypeScript + Vitest + Vite build, Chromium Playwright E2E (`frontend-e2e-playwright`), `npm audit`, and Trivy filesystem scanning.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module and security architecture.
 
@@ -52,12 +53,13 @@ npm ci
 npm run dev
 ```
 
-Verify typecheck, unit tests, and production bundle:
+Verify typecheck, unit tests, production bundle, and Chromium Playwright E2E suite:
 
 ```bash
 npx tsc --noEmit
 npm run test
 npm run build
+npm run test:e2e
 ```
 
 ### Docker Compose

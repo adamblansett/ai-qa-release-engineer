@@ -50,7 +50,7 @@ function createMockFetch() {
           status: 'ok',
           service: 'ai-qa-release-engineer',
           app_name: 'AI QA & Release Engineer',
-          version: '0.1.0',
+          version: '1.1.0',
           environment: 'test',
           llm_provider: 'mock',
           database: 'ok',
