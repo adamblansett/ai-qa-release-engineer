@@ -60,6 +60,14 @@ class Settings(BaseSettings):
     otel_enabled: bool = False
     otel_service_name: str = "ai-qa-release-engineer"
 
+    workforce_handoff_signing_secret: str = (
+        "dev-workforce-handoff-secret-change-in-production-32bytes"
+    )
+    it_admin_handoff_url: str = "https://ai-it-admin.example.com/api/v1/handoffs/qa-to-it-admin"
+    workforce_handoff_timeout_seconds: float = 10.0
+    workforce_handoff_replay_window_seconds: int = 300
+    workforce_handoff_allow_private_targets: bool = False
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

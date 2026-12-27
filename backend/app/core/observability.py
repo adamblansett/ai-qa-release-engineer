@@ -16,7 +16,7 @@ def extract_or_create_trace_id(traceparent_header: str | None) -> str:
 
 
 class MetricsRegistry:
-    """Thread-safe in-memory Prometheus metrics collector for HTTP and rate-limit counters."""
+    """Thread-safe in-memory Prometheus metrics collector for HTTP, handoffs, and audit health."""
 
     def __init__(self, service_name: str = "ai-qa-release-engineer") -> None:
         self.service_name = service_name
@@ -25,6 +25,12 @@ class MetricsRegistry:
         self._duration_ms_total: float = 0.0
         self._duration_observations: int = 0
         self._rate_limit_rejections_total: int = 0
+        self._handoff_counts: dict[tuple[str, str, str], int] = defaultdict(int)
+        self._handoff_hitl_pending: dict[tuple[str, str], int] = {
+            ("qa-to-it-admin", "it-lead"): 0,
+        }
+        self._audit_chain_valid: bool = True
+        self._audit_chain_events_total: int = 0
 
     def record_request(self, method: str, path: str, status_code: int, duration_ms: float) -> None:
         """Record an HTTP request observation."""
@@ -38,6 +44,22 @@ class MetricsRegistry:
         """Increment rate limit 429 rejection counter."""
         with self._lock:
             self._rate_limit_rejections_total += 1
+
+    def record_handoff(self, workflow: str, target_agent: str, status: str) -> None:
+        """Increment inter-agent handoff dispatch counter."""
+        with self._lock:
+            self._handoff_counts[(workflow, target_agent, status)] += 1
+
+    def set_handoff_hitl_pending(self, workflow: str, required_role: str, count: int) -> None:
+        """Set current gauge for inter-agent handoffs awaiting HITL approval."""
+        with self._lock:
+            self._handoff_hitl_pending[(workflow, required_role)] = max(0, count)
+
+    def set_audit_chain_health(self, *, valid: bool, total_events: int) -> None:
+        """Update SHA-256 audit chain integrity and event-count gauges."""
+        with self._lock:
+            self._audit_chain_valid = bool(valid)
+            self._audit_chain_events_total = max(0, int(total_events))
 
     def render_prometheus(self) -> str:
         """Render collected metrics in Prometheus text exposition format."""
@@ -66,6 +88,39 @@ class MetricsRegistry:
                     "# TYPE rate_limit_rejections_total counter",
                     f'rate_limit_rejections_total{{service="{self.service_name}"}} '
                     f"{self._rate_limit_rejections_total}",
+                    "# HELP qa_handoffs_dispatched_total Total Phase 3 incident handoffs emitted.",
+                    "# TYPE qa_handoffs_dispatched_total counter",
+                ]
+            )
+            for (workflow, target_agent, handoff_status), count in sorted(
+                self._handoff_counts.items()
+            ):
+                lines.append(
+                    f'qa_handoffs_dispatched_total{{service="{self.service_name}",'
+                    f'workflow="{workflow}",target_agent="{target_agent}",'
+                    f'status="{handoff_status}"}} {count}'
+                )
+            lines.extend(
+                [
+                    "# HELP qa_handoff_hitl_pending Current incident handoffs gated for HITL.",
+                    "# TYPE qa_handoff_hitl_pending gauge",
+                ]
+            )
+            for (workflow, role), pending_count in sorted(self._handoff_hitl_pending.items()):
+                lines.append(
+                    f'qa_handoff_hitl_pending{{service="{self.service_name}",'
+                    f'workflow="{workflow}",required_role="{role}"}} {pending_count}'
+                )
+            lines.extend(
+                [
+                    "# HELP qa_audit_chain_valid SHA-256 audit chain integrity (1=valid, 0=broken)",
+                    "# TYPE qa_audit_chain_valid gauge",
+                    f'qa_audit_chain_valid{{service="{self.service_name}"}} '
+                    f"{1 if self._audit_chain_valid else 0}",
+                    "# HELP qa_audit_chain_events_total Total events recorded in SHA-256 chain.",
+                    "# TYPE qa_audit_chain_events_total gauge",
+                    f'qa_audit_chain_events_total{{service="{self.service_name}"}} '
+                    f"{self._audit_chain_events_total}",
                 ]
             )
         return "\n".join(lines) + "\n"

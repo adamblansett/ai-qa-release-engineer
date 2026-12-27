@@ -6,6 +6,7 @@ from app.api.v1.metrics import router as metrics_router
 from app.api.v1.overview import router as overview_router
 from app.audit.router import router as audit_router
 from app.ci_triage.router import router as ci_triage_router
+from app.handoffs.router import router as handoffs_router
 from app.integrations.router import router as integrations_router
 from app.jobs.router import router as jobs_router
 from app.regression.router import router as regression_router
@@ -24,5 +25,6 @@ api_v1_router.include_router(ci_triage_router)
 api_v1_router.include_router(regression_router)
 api_v1_router.include_router(release_gate_router)
 api_v1_router.include_router(integrations_router)
+api_v1_router.include_router(handoffs_router)
 api_v1_router.include_router(jobs_router)
 api_v1_router.include_router(audit_router)
