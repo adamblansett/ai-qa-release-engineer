@@ -102,3 +102,5 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           sbom-path: sbom-${{ matrix.component }}.spdx.json
           push-to-registry: true
+          upload-artifact: false
+          upload-release-assets: false
